@@ -1,4 +1,0 @@
-# GresharikiMenus
-# Меню лежат в plugins/GresharikiMenus/menus/*.yml — по одному или несколько в файле.
-# Перезагрузка: /gmenu reload
-prefix: "&8[&aGMenus&8]"
