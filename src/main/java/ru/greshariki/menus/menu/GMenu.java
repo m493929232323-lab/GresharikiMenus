@@ -1,6 +1,7 @@
 package ru.greshariki.menus.menu;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -28,6 +29,15 @@ public class GMenu implements InventoryHolder {
         this.player = player;
     }
 
+    /** Любое имя звука (enum или ключ с точками) → корректный Sound. */
+    private Sound sound(String name) {
+        try {
+            return Sound.valueOf(name.toUpperCase().replace('.', '_'));
+        } catch (IllegalArgumentException e) {
+            return Sound.UI_BUTTON_CLICK;
+        }
+    }
+
     /** Открытие: звук страницы → пауза → предметы появляются по волне. */
     public void open() {
         inv = Bukkit.createInventory(this, config.size(), HexUtil.color(config.title()));
@@ -39,7 +49,7 @@ public class GMenu implements InventoryHolder {
         }
 
         if (config.openSound() != null)
-            player.playSound(player.getLocation(), config.openSound(), 1f, 1f);
+            player.playSound(player.getLocation(), sound(config.openSound()), 1f, 1f);
 
         long base = config.baseDelay();
         // базовая отрисовка: всё, у чего delay == 0
@@ -58,7 +68,7 @@ public class GMenu implements InventoryHolder {
                 for (int slot : item.slots())
                     if (slot >= 0 && slot < inv.getSize()) inv.setItem(slot, item.build(player));
                 if (item.placeSound() != null)
-                    player.playSound(player.getLocation(), item.placeSound(), 1f, 1.5f);
+                    player.playSound(player.getLocation(), sound(item.placeSound()), 1f, 1.5f);
             }, base + item.delay()).getTaskId());
         }
     }
@@ -91,7 +101,7 @@ public class GMenu implements InventoryHolder {
         page = newPage;
         render(true);
         if (config.openSound() != null)
-            player.playSound(player.getLocation(), config.openSound(), 1f, 1.2f);
+            player.playSound(player.getLocation(), sound(config.openSound()), 1f, 1.2f);
     }
 
     /** Какой предмет сейчас на слоте (с учётом приоритета и требования). */
