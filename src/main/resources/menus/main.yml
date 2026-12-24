@@ -1,0 +1,72 @@
+gui_menus:
+  main:
+    title: "<#ff5500:#ffcc00>Главное меню</#>"
+    size: 27
+    open_sound: "ITEM_BOOK_PAGE_TURN"
+    base_delay: 10
+    animation: true
+    fill_item:
+      material: GRAY_STAINED_GLASS_PANE
+      name: " "
+    items:
+      shop:
+        slot: "11"
+        priority: 1
+        material: EMERALD
+        name: "<#00ff00:#ffff00>&lМагазин</#>"
+        lore:
+          - "&7Покупай за деньги или поинты"
+          - "&7Онлайн: &f%online%"
+        delay: 5
+        place_sound: "UI_BUTTON_CLICK"
+        actions:
+          - "[open] shop"
+      buy_vip:
+        slot: "13"
+        material: GOLDEN_APPLE
+        name: "<#ffaa00:#ffff00>&lVIP-группа</#>"
+        lore:
+          - "&7Цена: &b100 поинтов"
+          - "&7У тебя: &b%playerpoints_points%"
+        delay: 10
+        place_sound: "UI_BUTTON_CLICK"
+        click_requirement:
+          type: has_points
+          amount: 100
+        deny_actions:
+          - "[sound] ENTITY_VILLAGER_NO 1 1"
+          - "[message] &cНедостаточно поинтов!"
+        actions:
+          - "[buy] points:100 &cНе хватило поинтов!"
+          - "[group] add vip &aТы купил &6VIP&a!"
+          - "[sound] ENTITY_PLAYER_LEVELUP 1 1"
+      close:
+        slot: "22"
+        material: BARRIER
+        name: "&cЗакрыть"
+        delay: 15
+        actions:
+          - "[close]"
+
+  shop:
+    title: "&8Магазин"
+    size: 27
+    animation: true
+    open_sound: "ITEM_BOOK_PAGE_TURN"
+    items:
+      diamond:
+        slot: "11"
+        material: DIAMOND
+        name: "&bАлмаз"
+        lore:
+          - "&7Цена: &f100 монет"
+        actions:
+          - "[buy] 100 &cНедостаточно монет!"
+          - "[give] DIAMOND 1"
+          - "[message] &aКуплено! Приятной игры!"
+      back:
+        slot: "22"
+        material: ARROW
+        name: "&cНазад"
+        actions:
+          - "[open] main"
