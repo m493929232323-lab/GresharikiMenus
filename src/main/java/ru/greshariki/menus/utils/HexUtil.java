@@ -1,77 +1,137 @@
-package ru.greshariki.menus.utils;
+package ru.greshariki.menus.menu;
 
-import java.awt.Color;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import ru.greshariki.menus.GMenus;
+import ru.greshariki.menus.config.MenuConfig;
+import ru.greshariki.menus.config.MenuItem;
+import ru.greshariki.menus.utils.HexUtil;
 
-public final class HexUtil {
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
-    private HexUtil() {}
+public class GMenu implements InventoryHolder {
 
-    // &x&r&r&g&g&b&b (формат DeluxeMenus/MineDown)
-    private static final Pattern X_HEX = Pattern.compile("&x(?:&?([A-Fa-f0-9])){6}");
-    // &#rrggbb
-    private static final Pattern SHORT_HEX = Pattern.compile("[&§]#([A-Fa-f0-9]{6})");
-    private static final Pattern LEGACY = Pattern.compile("[&§]([0-9a-fk-orA-FK-OR])");
-    // <#rrggbb[:#rrggbb]>текст</#> — градиент (один цвет = просто заливка)
-    private static final Pattern GRADIENT =
-            Pattern.compile("<#([A-Fa-f0-9]{6})(?::#([A-Fa-f0-9]{6}))?>(.*?)</#>");
+    private static final LegacyComponentSerializer LEGACY =
+            LegacyComponentSerializer.legacySection();
 
-    public static String color(String input) {
-        if (input == null) return null;
-        String s = applyGradients(input);
-        s = convertXHex(s);
-        s = convertShortHex(s);
-        s = LEGACY.matcher(s).replaceAll(m -> "§" + Character.toLowerCase(m.group(1).charAt(0)));
-        return s;
+    private final GMenus plugin;
+    private final MenuConfig config;
+    private final Player player;
+    private Inventory inv;
+    private int page = 1;
+    private final List<Integer> tasks = new ArrayList<>();
+
+    public GMenu(GMenus plugin, MenuConfig config, Player player) {
+        this.plugin = plugin;
+        this.config = config;
+        this.player = player;
     }
 
-    private static String convertXHex(String s) {
-        Matcher m = X_HEX.matcher(s);
-        StringBuilder out = new StringBuilder();
-        while (m.find()) {
-            StringBuilder hex = new StringBuilder();
-            for (char c : m.group().replace("&x", "").replace("&", "").replace("§", "").toCharArray())
-                hex.append('§').append(c);
-            m.appendReplacement(out, Matcher.quoteReplacement("§x" + hex));
+    /** Любое имя звука (enum или ключ с точками) → корректный Sound. */
+    private Sound sound(String name) {
+        try {
+            return Sound.valueOf(name.toUpperCase().replace('.', '_'));
+        } catch (IllegalArgumentException e) {
+            return Sound.UI_BUTTON_CLICK;
         }
-        m.appendTail(out);
-        return out.toString();
     }
 
-    private static String convertShortHex(String s) {
-        Matcher m = SHORT_HEX.matcher(s);
-        StringBuilder out = new StringBuilder();
-        while (m.find()) {
-            StringBuilder hex = new StringBuilder();
-            for (char c : m.group(1).toCharArray()) hex.append('§').append(c);
-            m.appendReplacement(out, Matcher.quoteReplacement("§x" + hex));
+    /** Открытие: звук страницы → пауза → предметы появляются по волне. */
+    public void open() {
+        inv = Bukkit.createInventory(this, config.size(),
+                LEGACY.deserialize(HexUtil.color(config.title())));
+        player.openInventory(inv);
+
+        if (!config.animation()) {
+            render(true);
+            return;
         }
-        m.appendTail(out);
-        return out.toString();
+
+        if (config.openSound() != null)
+            player.playSound(player.getLocation(), sound(config.openSound()), 1f, 1f);
+
+        long base = config.baseDelay();
+        // базовая отрисовка: всё, у чего delay == 0
+        tasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!isViewing()) return;
+            render(false);
+        }, base).getTaskId());
+
+        // предметы с задержкой появляются по одному
+        for (MenuItem item : config.items()) {
+            if (item.delay() <= 0) continue;
+            tasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!isViewing()) return;
+                if (item.page() != page) return;
+                if (item.viewRequirement() != null && !item.viewRequirement().check(player)) return;
+                for (int slot : item.slots())
+                    if (slot >= 0 && slot < inv.getSize()) inv.setItem(slot, item.build(player));
+                if (item.placeSound() != null)
+                    player.playSound(player.getLocation(), sound(item.placeSound()), 1f, 1.5f);
+            }, base + item.delay()).getTaskId());
+        }
     }
 
-    private static String applyGradients(String s) {
-        Matcher m = GRADIENT.matcher(s);
-        StringBuilder out = new StringBuilder();
-        while (m.find()) {
-            Color start = Color.decode("#" + m.group(1));
-            Color end = m.group(2) != null ? Color.decode("#" + m.group(2)) : start;
-            String text = m.group(3);
-            StringBuilder grad = new StringBuilder();
-            for (int i = 0; i < text.length(); i++) {
-                double ratio = text.length() <= 1 ? 0 : (double) i / (text.length() - 1);
-                int r = (int) (start.getRed()   + (end.getRed()   - start.getRed())   * ratio);
-                int g = (int) (start.getGreen() + (end.getGreen() - start.getGreen()) * ratio);
-                int b = (int) (start.getBlue()  + (end.getBlue()  - start.getBlue())  * ratio);
-                grad.append(String.format("§x§%x§%x§%x§%x§%x§%x",
-                        (r >> 4) & 0xF, r & 0xF,
-                        (g >> 4) & 0xF, g & 0xF,
-                        (b >> 4) & 0xF, b & 0xF)).append(text.charAt(i));
-            }
-            m.appendReplacement(out, Matcher.quoteReplacement(grad.toString()));
+    /** Полная отрисовка текущей страницы. */
+    public void render(boolean instant) {
+        inv.clear();
+
+        // заполнение пустых слотов
+        var fill = config.buildFillItem();
+        if (fill != null) {
+            for (int i = 0; i < inv.getSize(); i++) inv.setItem(i, fill.clone());
         }
-        m.appendTail(out);
-        return out.toString();
+
+        List<MenuItem> items = new ArrayList<>(config.items());
+        items.sort(Comparator.comparingInt(MenuItem::priority));
+
+        for (MenuItem item : items) {
+            if (item.page() != page) continue;
+            if (!instant && item.delay() > 0) continue; // появится позже по анимации
+            if (item.viewRequirement() != null && !item.viewRequirement().check(player)) continue;
+            for (int slot : item.slots())
+                if (slot >= 0 && slot < inv.getSize()) inv.setItem(slot, item.build(player));
+        }
     }
+
+    /** Смена страницы (экшен [page]). */
+    public void openPage(int newPage) {
+        if (newPage < 1) newPage = 1;
+        page = newPage;
+        render(true);
+        if (config.openSound() != null)
+            player.playSound(player.getLocation(), sound(config.openSound()), 1f, 1.2f);
+    }
+
+    /** Какой предмет сейчас на слоте (с учётом приоритета и требования). */
+    public MenuItem itemAt(int slot) {
+        MenuItem found = null;
+        for (MenuItem item : config.items()) {
+            if (item.page() != page || !item.slots().contains(slot)) continue;
+            if (item.viewRequirement() != null && !item.viewRequirement().check(player)) continue;
+            if (found == null || item.priority() < found.priority()) found = item;
+        }
+        return found;
+    }
+
+    private boolean isViewing() {
+        return player.isOnline() && player.getOpenInventory().getTopInventory() == inv;
+    }
+
+    public void cancelTasks() {
+        for (int id : tasks) Bukkit.getScheduler().cancelTask(id);
+        tasks.clear();
+    }
+
+    public int page() { return page; }
+    public MenuConfig config() { return config; }
+    public GMenus plugin() { return plugin; }
+
+    @Override public Inventory getInventory() { return inv; }
 }
