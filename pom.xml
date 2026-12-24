@@ -24,8 +24,8 @@
             <url>https://jitpack.io</url>
         </repository>
         <repository>
-            <id>playerpoints</id>
-            <url>https://repo.playerpoints.dev/releases/</url>
+            <id>rosewood-repo</id>
+            <url>https://repo.rosewooddev.io/repository/public/</url>
         </repository>
         <repository>
             <id>placeholderapi</id>
@@ -52,7 +52,7 @@
         </dependency>
         <dependency>
             <groupId>org.black_ixx</groupId>
-            <artifactId>PlayerPoints</artifactId>
+            <artifactId>playerpoints</artifactId>
             <version>3.2.7</version>
             <scope>provided</scope>
         </dependency>
